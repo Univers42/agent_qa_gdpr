@@ -80,3 +80,14 @@ test('notice.mjs: finds every art. 13 topic and LCEN item on the good site, and 
   assert.equal(n.pages.bad.linksTo.legal, null, 'bad page has no legal-notice link');
   assert.deepEqual(n.notices.privacy.placeholders, []);
 });
+
+test('a bot-protection challenge page is reported as not measured, never as a missing link or form', async () => {
+  await run('consent.mjs', ['--base', `http://127.0.0.1:${port}/`, '--pages', 'challenge', '--label', 'ch']);
+  await run('forms.mjs', ['--base', `http://127.0.0.1:${port}/`, '--pages', 'challenge', '--label', 'ch']);
+  await run('notice.mjs', ['--base', `http://127.0.0.1:${port}/`, '--pages', 'challenge', '--label', 'ch']);
+  const F = json('consent-ch.json').findings;
+  assert.deepEqual(F.reopenLinkMissingOn, [], 'not reported as missing');
+  assert.equal(F.blockedPages.length, 1);
+  assert.match(json('forms-ch.json').pages.challenge.blocked, /Security Checkpoint/);
+  assert.match(json('notice-ch.json').pages.challenge.blocked, /Security Checkpoint/);
+});

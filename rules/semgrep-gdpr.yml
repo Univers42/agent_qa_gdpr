@@ -88,7 +88,9 @@ rules:
     message: >-
       A known tracking or advertising call. It must only run after consent (ePrivacy art. 5(3), LIL art. 82,
       CNIL 2020-091): check that it sits behind the consent check and stops when consent is withdrawn.
-    pattern-regex: '\b(gtag|fbq|_paq\.push|hj|clarity|ttq\.track|twq|lintrk|posthog\.capture|mixpanel\.track|amplitude\.track|analytics\.track|_hsq\.push|ga)\s*\('
+    # Short global names (ga, hj...) only count with a string first argument, as in the vendors' snippets:
+    # minified bundles are full of local functions called ga() or hj().
+    pattern-regex: '(?<![.\w$])((gtag|fbq|ga|hj|twq|lintrk|clarity)\s*\(\s*[''"`]|(_paq|_hsq)\.push\s*\(|(ttq\.track|posthog\.capture|mixpanel\.track|amplitude\.track|analytics\.track)\s*\()'
   - id: third-party-script-or-font
     languages: [generic]
     severity: INFO

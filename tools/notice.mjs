@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { challenged, settledEval } from './lib/page.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pw = createRequire(join(here, '..', 'package.json'))('playwright');
@@ -82,7 +83,9 @@ const score = (k, a) => { let p = ''; try { p = new URL(a.href).pathname; } catc
 for (const p of pages) {
   const page = await ctx.newPage();
   try { await page.goto(url(p), { waitUntil: 'load', timeout: 60000 }); } catch (e) { report.pages[p] = { error: e.message.slice(0, 200) }; await page.close(); continue; }
-  const links = await page.evaluate(linksOn);
+  const blocked = await challenged(page);
+  if (blocked) { report.pages[p] = { blocked }; await page.close(); continue; }
+  const links = await settledEval(page, linksOn);
   const has = {};
   for (const [k, re] of Object.entries(LINKS)) {
     const l = links.find(a => re.test(a.text) || (k !== 'cookies' && re.test(new URL(a.href).pathname)));
@@ -96,7 +99,7 @@ for (const p of pages) {
 const sentence = (text, re) => { const m = text.match(new RegExp(`[^.\\n]{0,120}${re.source}[^.\\n]{0,120}`, re.flags.replace('g', ''))); return m ? m[0].trim().slice(0, 240) : null; };
 async function readText(u) {
   const page = await ctx.newPage();
-  try { await page.goto(u, { waitUntil: 'load', timeout: 60000 }); await page.waitForTimeout(800); return await page.evaluate(() => (document.querySelector('main') || document.body).innerText); } catch (e) { return null; } finally { await page.close(); }
+  try { await page.goto(u, { waitUntil: 'load', timeout: 60000 }); await page.waitForTimeout(800); if (await challenged(page)) return null; return await settledEval(page, () => (document.querySelector('main') || document.body).innerText); } catch (e) { return null; } finally { await page.close(); }
 }
 // "when used" items are not applicable when the text never mentions the trigger (found: null).
 const WHEN = { '13.1.d legitimate interests described (when used)': /legitimate interest|int[ée]r[êe]t l[ée]gitime|inter[ée]s leg[ií]timo|berechtigte/i, 'share capital (companies)': /\b(SAS|SASU|SARL|EURL|SA|SCOP|soci[ée]t[ée])\b/i, 'VAT number (when applicable)': /TVA|VAT/i };
@@ -129,7 +132,7 @@ writeFileSync(file, JSON.stringify(report, null, 1));
 
 console.log(`notice ${base} -> ${file}`);
 console.log('page            privacy  legal    cookies');
-for (const [p, r] of Object.entries(report.pages)) console.log(p.padEnd(16) + (r.error ? 'ERROR ' + r.error : ['privacy', 'legal', 'cookies'].map(k => (r.linksTo[k] ? 'yes' : 'NO').padEnd(9)).join('')));
+for (const [p, r] of Object.entries(report.pages)) console.log(p.padEnd(16) + (r.error ? 'ERROR ' + r.error : r.blocked ? 'NOT MEASURED (bot protection: ' + r.blocked + ')' : ['privacy', 'legal', 'cookies'].map(k => (r.linksTo[k] ? 'yes' : 'NO').padEnd(9)).join('')));
 for (const [k, n] of Object.entries(report.notices)) {
   if (k === 'legalFallback') continue;
   console.log(`\n${k} notice: ${n.url || 'NOT FOUND'}${n.placeholders?.length ? `\n  placeholders: ${n.placeholders.join(' | ')}` : ''}`);

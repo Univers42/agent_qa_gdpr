@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { challenged, settledEval } from './lib/page.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pw = createRequire(join(here, '..', 'package.json'))('playwright');
@@ -64,7 +65,9 @@ for (const p of pages) {
   const page = await ctx.newPage();
   try { await page.goto(url(p), { waitUntil: 'load', timeout: 60000 }); } catch (e) { report.pages[p] = { error: e.message.slice(0, 200) }; await page.close(); continue; }
   await page.waitForTimeout(1500);
-  const forms = await page.evaluate(scan);
+  const blocked = await challenged(page);
+  if (blocked) { report.pages[p] = { blocked, forms: [] }; await page.close(); continue; }
+  const forms = await settledEval(page, scan);
   for (const f of forms) {
     const pageHost = new URL(page.url()).hostname;
     if (/^https?:/.test(f.action)) { const a = new URL(f.action); f.actionHost = a.hostname; f.thirdParty = a.hostname !== pageHost; f.https = a.protocol === 'https:'; } else f.https = page.url().startsWith('https:');

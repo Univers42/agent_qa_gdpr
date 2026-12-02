@@ -30,6 +30,12 @@ function signup(user, email, password, token) {
   fetch("http://localhost:3000/users");
   // ruleid: tracker-snippet
   gtag('event', 'signup');
+  // ruleid: tracker-snippet
+  _paq.push(['trackPageView']);
+  // ok: tracker-snippet
+  const ga = e => e; ga(this.cache);
+  // ok: tracker-snippet
+  loader.ga('x');
   // ruleid: document-cookie-write
   document.cookie = 'seen=1; max-age=31536000';
   // ruleid: beacon-call

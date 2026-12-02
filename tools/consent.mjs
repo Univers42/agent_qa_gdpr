@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { challenged } from './lib/page.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(join(here, '..', 'package.json'));
@@ -128,6 +129,7 @@ async function visit(ctx, p, rec, { act } = {}) {
   let status = 0;
   try { const resp = await page.goto(url(p), { waitUntil: 'load', timeout: 60000 }); status = resp?.status() || 0; } catch (e) { rec.error = String(e.message).slice(0, 200); }
   await page.waitForTimeout(+arg('wait', 2500));
+  rec.blocked = await challenged(page);   // a bot-protection page is not the site: reported, not measured
   if (act) await act(page);
   await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight * 0.8) { scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); } scrollTo(0, 0); }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -229,7 +231,8 @@ report.findings = {
     sameFormat: b.controls?.accept && b.controls?.reject ? { areaRatio: +(Math.max(b.controls.accept.area, b.controls.reject.area) / Math.max(1, Math.min(b.controls.accept.area, b.controls.reject.area))).toFixed(2), sameFontSize: b.controls.accept.fontSize === b.controls.reject.fontSize, sameWeight: b.controls.accept.fontWeight === b.controls.reject.fontWeight, bothFilledOrBothNot: b.controls.accept.filled === b.controls.reject.filled, textContrast: { accept: b.controls.accept.textContrast, reject: b.controls.reject.textContrast } } : null,
     preTickedBoxes: (b.boxes || []).filter(x => x.checked && !x.disabled).map(x => x.name), policyLink: (b.policyLink || []).length > 0, coverage: b.coverage, scrollLocked: b.scrollLocked,
   } : null,
-  reopenLinkMissingOn: Object.entries(report.pages).filter(([, r]) => !r.reopen).map(([p]) => p),
+  reopenLinkMissingOn: Object.entries(report.pages).filter(([, r]) => !r.reopen && !r.blocked).map(([p]) => p),
+  blockedPages: Object.entries(report.pages).filter(([, r]) => r.blocked).map(([p, r]) => `${p} (${r.blocked})`),
 };
 const file = join(out, `consent-${label}.json`);
 writeFileSync(file, JSON.stringify(report, null, 1));

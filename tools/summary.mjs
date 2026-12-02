@@ -42,7 +42,7 @@ for (const f of all('forms-')) {
   if (plain.length) add('F1', 'NC?', `${f.base}: forms sent without HTTPS: ${list(plain)}`);
 }
 for (const n of all('notice-')) {
-  const miss = Object.entries(n.pages).flatMap(([p, r]) => r.error ? [] : Object.entries(r.linksTo).filter(([k, v]) => k !== 'cookies' && !v).map(([k]) => ({ p, k })));
+  const miss = Object.entries(n.pages).flatMap(([p, r]) => r.error || r.blocked ? [] : Object.entries(r.linksTo).filter(([k, v]) => k !== 'cookies' && !v).map(([k]) => ({ p, k })));
   const missing = k => miss.filter(m => m.k === k).map(m => m.p);
   add('C1', !n.notices.privacy?.url ? 'NC' : missing('privacy').length ? 'NC?' : 'C?', `${n.base}: notice: ${n.notices.privacy?.url || 'none found'}; pages without a privacy link: ${list(missing('privacy'))}`);
   const a13 = n.notices.privacy?.art13 || [];
@@ -64,12 +64,19 @@ for (const h of all('headers-')) for (const [u, r] of Object.entries(h.urls)) {
 const code = join(out, 'code');
 const gl = j(join(code, 'gitleaks.json')); if (gl) add('F7', gl.length ? 'check (triage each hit)' : 'C?', `gitleaks: ${gl.length} hits: ${list(gl.map(x => `${x.RuleID} ${x.File}:${x.StartLine}`), 8)}`);
 const osv = j(join(code, 'osv.json')); if (osv) { const pk = osv.results?.flatMap(r => r.packages || []) || []; add('F8', pk.length ? 'NC? (check reachability and severity)' : 'C?', `osv-scanner: ${pk.length} packages with advisories: ${list(pk.map(p => `${p.package.name} ${p.package.version}`), 10)}`); }
-const sg = j(join(code, 'semgrep.json')); if (sg) { const c = {}; for (const r of sg.results) { const k = r.check_id.split('.').pop(); c[k] = (c[k] || 0) + 1; } add('E2', Object.keys(c).some(k => /^pii-/.test(k)) ? 'check' : 'C?', `semgrep: ${JSON.stringify(c)}`); }
+const sg = j(join(code, 'semgrep.json')); if (sg) { const c = {}; for (const r of sg.results) { const k = r.check_id.split('.').pop(); c[k] = (c[k] || 0) + 1; } add('E2', Object.keys(c).length ? 'check (triage each hit)' : 'C?', `semgrep: ${JSON.stringify(c)}`); }
 const br = j(join(code, 'bearer-privacy.json')); if (br) add('H1', 'input', `Bearer data types in code: ${list((br.subjects || []).map(s => `${s.name} x${s.detection_count}`), 12)} (compare with the record of processing)`);
 const zap = j(join(out, 'zap', 'zap.json')); if (zap) { const al = zap.site?.flatMap(s => s.alerts) || []; const hi = al.filter(a => +a.riskcode >= 2); add('F12', hi.length ? 'NC?' : 'C?', `ZAP baseline: ${al.length} alert types, medium+: ${list(hi.map(a => a.alert))}`); }
 for (const f of existsSync(join(out, 'tls')) ? readdirSync(join(out, 'tls')).filter(f => f.endsWith('.json')) : []) { const t = j(join(out, 'tls', f)) || []; const bad = t.filter(x => ['MEDIUM', 'HIGH', 'CRITICAL'].includes(x.severity)); add('F2', bad.length ? 'NC?' : 'C?', `testssl ${f}: grade ${t.find(x => x.id === 'overall_grade')?.finding || '?'}; medium+: ${list(bad.map(x => x.id))}`); }
 const wec = j(join(out, 'wec', 'wec', 'inspection.json')); if (wec) add('B1', (wec.beacons || []).length ? 'NC?' : 'C? (WEC)', `EDPS WEC: ${wec.browsing_history?.length} pages, cookies ${wec.cookies?.length}, beacons ${wec.beacons?.length}, third-party hosts ${list(wec.hosts?.requests?.thirdParty || [])}`);
 
+// Pages answered by a bot-protection challenge were not measured: say so instead of reporting their absence.
+const blockedAll = [
+  ...all('consent-').flatMap(c => (c.findings.blockedPages || []).map(p => `consent ${p}`)),
+  ...all('forms-').flatMap(f => Object.entries(f.pages).filter(([, r]) => r.blocked).map(([p]) => `forms ${p}`)),
+  ...all('notice-').flatMap(n => Object.entries(n.pages).filter(([, r]) => r.blocked).map(([p]) => `notice ${p}`)),
+];
+if (blockedAll.length) add('ALL', 'not measured', `bot-protection challenge served instead of the page (rerun later or from an allowed address): ${list(blockedAll, 10)}`);
 rows.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
 const md = ['# Tool summary', '', `Folder: ${out}. Generated ${new Date().toISOString()}. A "?" status is a proposal from the tools; the auditor confirms it in the grid.`, '', '| Grid | Proposal | Evidence |', '|---|---|---|', ...rows.map(r => `| ${r.id} | ${r.status} | ${r.why.replace(/\|/g, '\\|')} |`)].join('\n');
 writeFileSync(join(out, 'summary.md'), md + '\n');
