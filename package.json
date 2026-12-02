@@ -1,0 +1,19 @@
+{
+  "name": "agent-qa-gdpr",
+  "private": true,
+  "description": "GDPR / ePrivacy QA agent harness: consent and tracker measurement, privacy notice and legal notice checks, security headers and TLS, code scans, audit grid and accountability templates, for Claude Code and other AI agents.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "consent": "node tools/consent.mjs",
+    "forms": "node tools/forms.mjs",
+    "notice": "node tools/notice.mjs",
+    "headers": "node tools/headers.mjs",
+    "summary": "node tools/summary.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "@mdn/mdn-http-observatory": "1.7.2",
+    "playwright": "1.65.0"
+  }
+}

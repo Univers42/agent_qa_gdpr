@@ -1,0 +1,5 @@
+data category,store (database / table / bucket / provider),active retention,trigger,archive (who can read it),deletion or anonymisation mechanism (job; manual),source of the duration,checked on
+"Example: inactive account","users; profiles; content","[e.g. 3 years after last sign-in]","last sign-in","none","[job name and schedule]","[CNIL guide; contract; law]","[date]"
+"Example: access and security logs","[table]","6 to 12 months","event date","none","[job]","CNIL recommendation on logging (2021)","[date]"
+"Example: newsletter subscriber","[table/provider]","until unsubscribe","unsubscribe","proof of consent kept [duration]","[job]","CPCE L34-5; GDPR 7(1)","[date]"
+"Example: data subject request","[ticket/mailbox]","[e.g. 5 years for proof]","request closed","[who]","[job/manual]","limitation period for disputes","[date]"

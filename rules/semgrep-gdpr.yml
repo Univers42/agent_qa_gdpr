@@ -1,0 +1,140 @@
+# Semgrep rules for privacy and security of processing (GDPR art. 5(1)(c)(f), 25, 32; CNIL "Guide RGPD du
+# développeur", fiches 6, 7, 9 and 16; CNIL password recommendation, deliberation 2022-100).
+# Leads for a reviewer, not verdicts: each hit needs a look at what the value really holds.
+rules:
+  - id: pii-in-logs
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A value whose name suggests personal data or a secret ($X) is written to a log. Logs are copied, shipped and
+      kept longer than the data itself. Log an id or a hash, or nothing (GDPR art. 5(1)(c), 32).
+    patterns:
+      - pattern-either:
+          - pattern: console.$M(..., $X, ...)
+          - pattern: console.$M(..., $O.$X, ...)
+          - pattern: $LOG.$M(..., $X, ...)
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^(log|info|warn|error|debug|trace)$
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i)^(e?mail|email_?address|password|passwd|pwd|token|access_?token|refresh_?token|secret|phone|tel|address|ip|ip_?address|ssn|iban|birth|dob|user)$
+  - id: pii-in-web-storage
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      localStorage/sessionStorage keeps data readable by any script on the origin and indefinitely. Do not keep
+      email addresses, tokens or profile data there; prefer HttpOnly cookies for sessions (GDPR art. 32).
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, ...)
+          - pattern: sessionStorage.setItem($K, ...)
+          - pattern: window.localStorage.setItem($K, ...)
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(e-?mail|token|jwt|session|password|phone|profile|user).*
+  - id: pii-in-url
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Personal data or a secret placed in a URL ends up in server logs, proxies, browser history and Referer
+      headers sent to third parties. Send it in a POST body instead (GDPR art. 5(1)(f), 32).
+    patterns:
+      - pattern-either:
+          - pattern: $P.searchParams.set($K, ...)
+          - pattern: $P.searchParams.append($K, ...)
+          - pattern: "new URLSearchParams({..., $K: $V, ...})"
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i)["']?(e-?mail|password|token|phone|ssn|iban)["']?
+  - id: pii-in-url-template
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Personal data or a secret interpolated into a query string (see pii-in-url).
+    pattern-regex: '[?&](e-?mail|password|token|phone)=\$\{'
+  - id: weak-password-hash
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      MD5/SHA-1/SHA-256 alone are not password hashing. Use a slow salted function (Argon2id, scrypt, bcrypt) as the
+      CNIL recommends (deliberation 2022-100) and GDPR art. 32 requires for state-of-the-art security.
+    patterns:
+      - pattern-either:
+          - pattern: crypto.createHash("md5")
+          - pattern: crypto.createHash("sha1")
+          - pattern: createHash("md5")
+          - pattern: createHash("sha1")
+  - id: insecure-random-token
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Math.random() is predictable. Use crypto.getRandomValues() / crypto.randomUUID() for tokens, nonces, ids that
+      protect access to personal data (GDPR art. 32).
+    patterns:
+      - pattern-inside: |
+          $T = <... Math.random() ...>;
+      - metavariable-regex:
+          metavariable: $T
+          regex: (?i).*(token|nonce|secret|csrf|key|code|otp|session|salt).*
+  - id: plain-http-endpoint
+    languages: [javascript, typescript]
+    severity: INFO
+    message: A non-local plain-HTTP URL. Personal data must travel encrypted (GDPR art. 32).
+    # Single-label hosts (Docker/Compose service names) and reserved example domains are internal or tests.
+    pattern-regex: '["''`]http://(?!localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|[a-z0-9.-]+\.(local|test|localhost|internal|example)\b|([a-z0-9-]+\.)*example\.(com|org|net)\b|www\.w3\.org|schemas\.)[a-z0-9-]+\.[a-z0-9.-]+'
+  - id: tracker-snippet
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A known tracking or advertising call. It must only run after consent (ePrivacy art. 5(3), LIL art. 82,
+      CNIL 2020-091): check that it sits behind the consent check and stops when consent is withdrawn.
+    pattern-regex: '\b(gtag|fbq|_paq\.push|hj|clarity|ttq\.track|twq|lintrk|posthog\.capture|mixpanel\.track|amplitude\.track|analytics\.track|_hsq\.push|ga)\s*\('
+  - id: third-party-script-or-font
+    languages: [generic]
+    severity: INFO
+    paths:
+      include: ['*.html', '*.astro', '*.jsx', '*.tsx', '*.vue', '*.svelte', '*.css', '*.scss']
+    message: >-
+      A script, stylesheet, font or frame loaded from another host sends the visitor's IP address (personal data)
+      to that host on every page view, and a script can read everything on the page. Self-host it, or document the
+      recipient and its transfer safeguards, and load trackers only after consent. Google Fonts: LG München I,
+      20 Jan 2022, 3 O 17493/20.
+    pattern-regex: '(<script[^>]+src|<link[^>]+href|<iframe[^>]+src|@import\s+url\(|url\()\s*=?\s*["'']?https?://(?!(www\.)?w3\.org)[a-z0-9.-]+'
+  - id: google-fonts
+    languages: [generic]
+    severity: WARNING
+    paths:
+      include: ['*.html', '*.astro', '*.jsx', '*.tsx', '*.vue', '*.svelte', '*.css', '*.scss', '*.js', '*.mjs', '*.ts']
+    message: Google Fonts loaded from Google's servers sends every visitor's IP address to Google. Self-host the font files.
+    pattern-regex: 'fonts\.(googleapis|gstatic)\.com'
+  - id: document-cookie-write
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >-
+      A cookie written from script. Check its purpose (exempt or consent-gated), its lifetime (CNIL: 13 months at
+      most for audience trackers), and that it is listed in the cookie notice.
+    pattern: document.cookie = $X
+  - id: beacon-call
+    languages: [javascript, typescript]
+    severity: INFO
+    message: navigator.sendBeacon sends data when the page is left. Check what it sends, where, and on which legal basis.
+    pattern: navigator.sendBeacon(...)
+  - id: fingerprinting-api
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      An API commonly used to fingerprint browsers. Reading device characteristics to identify a user is covered by
+      ePrivacy art. 5(3) like a cookie (EDPB Guidelines 2/2023): consent unless strictly necessary.
+    pattern-either:
+      - pattern: $C.toDataURL(...)
+      - pattern: $G.getParameter($G.UNMASKED_RENDERER_WEBGL)
+      - pattern: $G.getParameter($E.UNMASKED_RENDERER_WEBGL)
+      - pattern: new OfflineAudioContext(...)
+      - pattern: navigator.getBattery(...)
+  - id: hardcoded-personal-email
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >-
+      A personal-looking email address in code. If it is a contact for the public, keep it in configuration; if it
+      belongs to a person, it is personal data in the repository history.
+    pattern-regex: '\b[a-z0-9._%+-]+@(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|live|free|orange|laposte)\.[a-z]{2,}\b'

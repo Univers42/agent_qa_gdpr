@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(node tools/*)",
+      "Bash(tools/run-all.sh *)",
+      "Bash(tools/docker/*)",
+      "Bash(node --test *)",
+      "Bash(docker run *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      { "matcher": "Write|Edit|MultiEdit", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/privacy-lint.mjs\"", "timeout": 15 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/privacy-stop.mjs\"", "timeout": 15 }] }
+    ]
+  }
+}

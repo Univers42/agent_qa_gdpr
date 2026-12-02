@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bad shop</title>
+<!-- Loaded from another host before any choice: an IP leak and a "third party" for the test (localhost vs 127.0.0.1). -->
+<link rel="stylesheet" href="http://localhost:__PORT__/third.css">
+<script>
+  // A 2-year cookie and a fingerprinting call before consent.
+  document.cookie = '_ga=GA1.1.123.456; max-age=' + (2 * 365 * 86400) + '; path=/';
+  localStorage.setItem('visitor-profile', 'x');
+</script>
+<script src="http://localhost:__PORT__/fp.js"></script>
+</head><body>
+<main><h1>Bad shop</h1>
+<form action="/subscribe" method="post">
+  <label for="e">Email</label><input id="e" type="email" name="email">
+  <label for="h">Health condition</label><input id="h" name="health">
+  <label><input type="checkbox" name="news" checked> Send me offers and partners' marketing</label>
+  <button>Join</button>
+</form></main>
+<div id="cb" style="position:fixed;bottom:0;left:0;right:0;background:#fff;padding:12px">
+  <p>We use cookies to improve your experience.</p>
+  <button id="ok" style="font-size:20px;padding:14px 40px;background:#06c;color:#fff">Accept all</button>
+  <a href="#" id="no" style="font-size:11px;color:#bbb" onclick="document.getElementById('cb').remove();return false">refuse</a>
+</div>
+<script>document.getElementById('ok').onclick = () => { document.cookie = 'consent=all; max-age=31536000; path=/'; document.cookie = '_fbp=fb.1.2; max-age=' + (400 * 86400) + '; path=/'; document.getElementById('cb').remove(); };</script>
+</body></html>
