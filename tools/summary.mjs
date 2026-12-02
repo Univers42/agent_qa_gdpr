@@ -46,9 +46,9 @@ for (const n of all('notice-')) {
   const missing = k => miss.filter(m => m.k === k).map(m => m.p);
   add('C1', !n.notices.privacy?.url ? 'NC' : missing('privacy').length ? 'NC?' : 'C?', `${n.base}: notice: ${n.notices.privacy?.url || 'none found'}; pages without a privacy link: ${list(missing('privacy'))}`);
   const a13 = n.notices.privacy?.art13 || [];
-  add('C2', !a13.length ? 'NC' : a13.some(r => r.found === false) ? 'NC?' : 'C? (topics present; read each)', `${n.base}: art. 13 topics missing: ${list(a13.filter(r => r.found === false).map(r => r.item), 20)}`);
+  add('C2', !a13.length ? 'NC' : a13.some(r => r.found === false) ? 'NC?' : a13.some(r => r.found === 'placeholder') ? 'OWED?' : 'C? (topics present; read each)', `${n.base}: art. 13 topics missing: ${list(a13.filter(r => r.found === false).map(r => r.item), 20)}; waiting for facts (placeholder): ${list(a13.filter(r => r.found === 'placeholder').map(r => r.item), 20)}`);
   const lcen = n.notices.legal?.lcen || n.notices.legalFallback?.lcen || [];
-  add('C7', !n.notices.legal?.url ? 'NC' : lcen.some(r => r.found === false) ? 'NC?' : 'C?', `${n.base}: legal notice ${n.notices.legal?.url || 'not found'}; items missing: ${list(lcen.filter(r => r.found === false).map(r => r.item), 10)}; pages without a legal-notice link: ${list(missing('legal'))}`);
+  add('C7', !n.notices.legal?.url ? 'NC' : lcen.some(r => r.found === false) ? 'NC?' : lcen.some(r => r.found === 'placeholder') ? 'OWED?' : 'C?', `${n.base}: legal notice ${n.notices.legal?.url || 'not found'}; items missing: ${list(lcen.filter(r => r.found === false).map(r => r.item), 10)}; waiting for facts (placeholder): ${list(lcen.filter(r => r.found === 'placeholder').map(r => r.item), 10)}; pages without a legal-notice link: ${list(missing('legal'))}`);
   const ph = Object.values(n.notices).flatMap(x => x?.placeholders || []);
   add('C8', ph.length ? 'NC (or OWED if waiting for facts)' : 'C?', `${n.base}: placeholders in notices: ${list([...new Set(ph)])}`);
   if (n.cookieListCheck) add('C4', n.cookieListCheck.notNamedInNotice.length ? 'NC?' : 'C?', `${n.base}: observed but not named in the notices: ${list(n.cookieListCheck.notNamedInNotice)}`);

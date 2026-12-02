@@ -68,6 +68,8 @@ const LCEN = [
 ];
 const PLACEHOLDER = /\[(?:TBD|TODO|à compléter|a completer|placeholder|to be confirmed|xx+|\.\.\.|…)[^\]]*\]|\bTODO\b|\bXXX+\b|lorem ipsum|\{\{[^}]+\}\}|\[ASAP [^\]]+\]|\[[A-Z][A-Za-z ]{2,40} (placeholder|to fill|pending)\]/gi;
 
+// The start of a placeholder is enough to recognise it inside a sentence cut at 120 characters.
+const PH_OPEN = /\[(?:TBD|TODO|à compléter|a completer|placeholder|to be confirmed|xx+|\.\.\.|…)|\bTODO\b|\bXXX+\b|lorem ipsum|\{\{|\[ASAP |\[[A-Z][A-Za-z ]{2,40} (placeholder|to fill|pending)\]/i;
 const browser = await pw.chromium.launch({ executablePath: process.env.CHROME_PATH || '/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: arg('insecure', '0') === '1' });
 const report = { tool: 'notice.mjs', base, date: new Date().toISOString(), pages: {}, notices: {} };
@@ -96,14 +98,21 @@ for (const p of pages) {
   report.pages[p] = { linksTo: has };
   await page.close();
 }
-const sentence = (text, re) => { const m = text.match(new RegExp(`[^.\\n]{0,120}${re.source}[^.\\n]{0,120}`, re.flags.replace('g', ''))); return m ? m[0].trim().slice(0, 240) : null; };
+const sentences = (text, re) => [...text.matchAll(new RegExp(`[^.\\n]{0,120}(?:${re.source})[^.\\n]{0,120}`, re.flags.replace('g', '') + 'g'))].map(m => m[0].trim().slice(0, 240));
+const sentence = (text, re) => { const m = text.match(new RegExp(`[^.\\n]{0,120}(?:${re.source})[^.\\n]{0,120}`, re.flags.replace('g', ''))); return m ? m[0].trim().slice(0, 240) : null; };
 async function readText(u) {
   const page = await ctx.newPage();
   try { await page.goto(u, { waitUntil: 'load', timeout: 60000 }); await page.waitForTimeout(800); if (await challenged(page)) return null; return await settledEval(page, () => (document.querySelector('main') || document.body).innerText); } catch (e) { return null; } finally { await page.close(); }
 }
 // "when used" items are not applicable when the text never mentions the trigger (found: null).
 const WHEN = { '13.1.d legitimate interests described (when used)': /legitimate interest|int[ée]r[êe]t l[ée]gitime|inter[ée]s leg[ií]timo|berechtigte/i, 'share capital (companies)': /\b(SAS|SASU|SARL|EURL|SA|SCOP|soci[ée]t[ée])\b/i, 'VAT number (when applicable)': /TVA|VAT/i };
-const check = (text, rules) => rules.map(([name, pats]) => { if (WHEN[name] && !WHEN[name].test(text)) return { item: name, found: null, evidence: 'not applicable: not mentioned' }; const ok = pats.every(re => re.test(text)); return { item: name, found: ok, evidence: ok ? sentence(text, pats[0]) : null }; });
+const check = (text, rules) => rules.map(([name, pats]) => { if (WHEN[name] && !WHEN[name].test(text)) return { item: name, found: null, evidence: 'not applicable: not mentioned' }; const ok = pats.every(re => re.test(text));
+  if (!ok) { const lab = sentences(text, pats[0]).find(e => PH_OPEN.test(e)); return { item: name, found: lab ? 'placeholder' : false, evidence: lab || null }; }
+  // A label followed by a placeholder ("Director of publication: [To be confirmed]") is not the information itself:
+  // the item counts as given only if at least one sentence that names it carries no placeholder.
+  // Bare headings and menu items (one short line, no tab) name a topic without giving it: they are not evidence.
+  const all = sentences(text, pats[0]).filter(e => e.includes('\t') || e.length >= 30), real = all.find(e => !PH_OPEN.test(e));
+  return real ? { item: name, found: true, evidence: real } : { item: name, found: 'placeholder', evidence: all[0] || null }; });
 for (const k of ['privacy', 'legal', 'cookies']) if (!found[k] && best[k]) found[k] = best[k].href;
 for (const k of ['privacy', 'legal', 'cookies']) {
   if (!found[k]) { report.notices[k] = { url: null }; continue; }
@@ -136,7 +145,7 @@ for (const [p, r] of Object.entries(report.pages)) console.log(p.padEnd(16) + (r
 for (const [k, n] of Object.entries(report.notices)) {
   if (k === 'legalFallback') continue;
   console.log(`\n${k} notice: ${n.url || 'NOT FOUND'}${n.placeholders?.length ? `\n  placeholders: ${n.placeholders.join(' | ')}` : ''}`);
-  for (const r of n.art13 || n.lcen || []) console.log(`  ${r.found ? 'found  ' : r.found === null ? 'n/a    ' : 'MISSING'} ${r.item}`);
+  for (const r of n.art13 || n.lcen || []) console.log(`  ${r.found === 'placeholder' ? 'OWED   ' : r.found ? 'found  ' : r.found === null ? 'n/a    ' : 'MISSING'} ${r.item}`);
 }
-if (report.notices.legalFallback) { console.log(`\nlegal notice (${report.notices.legalFallback.note})`); for (const r of report.notices.legalFallback.lcen) console.log(`  ${r.found ? 'found  ' : r.found === null ? 'n/a    ' : 'MISSING'} ${r.item}`); }
+if (report.notices.legalFallback) { console.log(`\nlegal notice (${report.notices.legalFallback.note})`); for (const r of report.notices.legalFallback.lcen) console.log(`  ${r.found === 'placeholder' ? 'OWED   ' : r.found ? 'found  ' : r.found === null ? 'n/a    ' : 'MISSING'} ${r.item}`); }
 if (report.cookieListCheck) console.log(`\nobserved cookies/storage not named in the notices: ${report.cookieListCheck.notNamedInNotice.length ? '\n  ' + report.cookieListCheck.notNamedInNotice.join('\n  ') : '0'}`);

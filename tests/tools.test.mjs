@@ -91,3 +91,10 @@ test('a bot-protection challenge page is reported as not measured, never as a mi
   assert.match(json('forms-ch.json').pages.challenge.blocked, /Security Checkpoint/);
   assert.match(json('notice-ch.json').pages.challenge.blocked, /Security Checkpoint/);
 });
+
+test('notice.mjs: a label followed by a placeholder is owed, not found', async () => {
+  await run('notice.mjs', ['--base', `http://127.0.0.1:${port}/`, '--pages', 'owed', '--label', 'owed']);
+  const lcen = json('notice-owed.json').notices.legal.lcen, st = k => lcen.find(r => r.item.startsWith(k)).found;
+  for (const k of ['registered office', 'email and phone', 'registration number', 'publication director', 'host name']) assert.equal(st(k), 'placeholder', k);
+  assert.ok(json('notice-owed.json').notices.legal.placeholders.length >= 6);
+});
