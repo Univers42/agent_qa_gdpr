@@ -77,6 +77,16 @@ browser (chrome-devtools or Playwright MCP) or the code before changing anything
 - Semgrep: Google Fonts mentioned in docs, `http://service:port` Docker hostnames, tokens in a `#fragment`.
 - consent.mjs: a site's own WebGL or canvas drawing calls `getImageData`; only third-party fingerprinting counts.
 
+Lessons from the first audit (2 December 2026):
+- A bot-protection page (Vercel Security Checkpoint, Cloudflare) answers repeated headless visits; the tools mark
+  such pages "not measured". Space the live runs, reuse a same-day measurement and say where it comes from.
+- A label next to a placeholder is not the information: `notice.mjs` reports it as owed, not found.
+- A consent banner for purposes the code never reads is not a safe default: consent must be specific and
+  informed. Check what reads the stored choices before calling a banner fine.
+- Forms without `method` fall back to GET when their script fails: personal data ends up in URLs and logs.
+- Email links (unsubscribe, confirm) should carry a token only, never the address.
+- In zsh, pass URL lists to the wrappers as separate words (`${=U}` or an array); `$U` stays one word.
+
 ## 5. Repair rules
 
 - **Trackers:** nothing that is not strictly necessary before a positive action. Exempt (CNIL 2020-091 art. 5):
@@ -133,6 +143,6 @@ third-party captures (screenshots, HAR files, WEC output).
 ## Never
 
 Claim conformity from tools; mark OWED items as C; invent legal facts, processors, contracts, users or dates;
-submit forms or create accounts on a live site; sign in with a real person's account; disable a check or remove a
+submit forms or create accounts on a live site (ZAP's spider posts forms unless told not to: keep `zap.sh` as it is); sign in with a real person's account; disable a check or remove a
 feature to make a tool green; commit HAR files, screenshots, WEC folders or anything with personal data; print a
 secret found by gitleaks (report file, line, rule, commit).

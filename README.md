@@ -93,5 +93,10 @@ on network file systems ("stale file handle"): the wrapper scans a `git archive`
   links (found by `consent.mjs` reopenLinkMissingOn and `notice.mjs`).
 - IP geolocation headers added by the edge (`x-vercel-ip-city`, `cf-ipcountry`) are personal data processing when
   the app stores or emails them.
+- OWASP ZAP's spider fills and posts forms by default: on a live site that is a real sign-up or newsletter
+  request. `zap.sh` turns it off (`spider.processForm=false`, `spider.postForm=false`).
+- Bot protection (Vercel Security Checkpoint, Cloudflare) starts challenging after many headless visits; the browser
+  tools report those pages as not measured instead of as missing links or forms.
+- A notice made of labels and `[To be confirmed: …]` values is owed, not conforming: `notice.mjs` tells them apart.
 - gitleaks flags public values (storage key names, Sonar project keys, `anon` JWTs): decode a JWT's `role` without
   printing it before calling it a leak.
